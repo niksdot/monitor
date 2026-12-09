@@ -18,23 +18,23 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      # Получение исходного кода
+      # 1. Получение исходного кода
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # Установка Python
+      # 2. Установка Python
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
-      # Установка зависимостей
+      # 3. Установка зависимостей
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      # Сборка EXE
+      # 4. Сборка EXE
       - name: Build executable
         run: >
           pyinstaller --clean --onefile --name PCMonitor
@@ -42,7 +42,7 @@ jobs:
           --add-data "static;static"
           launcher.py
 
-      # Проверка EXE
+      # 5. Проверка EXE
       - name: Verify executable
         shell: pwsh
         run: |
@@ -50,7 +50,7 @@ jobs:
             throw "PCMonitor.exe was not created!"
           }
 
-      # Сохранение EXE как артефакта
+      # 6. Загрузка артефакта
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
@@ -58,7 +58,7 @@ jobs:
           path: dist/PCMonitor.exe
           if-no-files-found: error
 
-      # Определение следующей версии
+      # 7. Определение следующей версии
       - name: Calculate next version
         id: version
         uses: actions/github-script@v7
@@ -102,15 +102,17 @@ jobs:
 
             core.setOutput("tag", tag);
 
-            core.info(`Previous version: ${
-              versions.length
-                ? versions[versions.length - 1].tag
-                : "none"
-            }`);
+            core.info(
+              `Previous version: ${
+                versions.length
+                  ? versions[versions.length - 1].tag
+                  : "none"
+              }`
+            );
 
             core.info(`Next version: ${tag}`);
 
-      # Генерация списка коммитов после предыдущего релиза
+      # 8. Генерация списка коммитов
       - name: Generate release notes
         id: release_notes
         uses: actions/github-script@v7
@@ -119,11 +121,13 @@ jobs:
             const { owner, repo } = context.repo;
             const currentTag = "${{ steps.version.outputs.tag }}";
 
+            // Получаем все теги
             const tags = await github.paginate(
               github.rest.repos.listTags,
               { owner, repo, per_page: 100 }
             );
 
+            // Сортируем версии
             const versions = tags
               .map(t => {
                 const match = /^(\d+)\.(\d+)$/.exec(t.name);
@@ -141,6 +145,7 @@ jobs:
                 a.major - b.major || a.minor - b.minor
               );
 
+            // Последний существующий релиз
             const previousTag = versions.length > 0
               ? versions[versions.length - 1].tag
               : null;
@@ -148,18 +153,20 @@ jobs:
             let commits = [];
 
             if (previousTag) {
-              const comparison = await github.paginate(
-                github.rest.repos.compareCommitsWithBasehead,
-                {
+              // Получаем коммиты между предыдущим релизом и текущим
+              const comparison =
+                await github.rest.repos.compareCommitsWithBasehead({
                   owner,
                   repo,
                   basehead: `${previousTag}...${context.sha}`,
                   per_page: 100
-                }
-              );
+                });
 
-              commits = comparison;
+              // ВАЖНО: коммиты находятся внутри comparison.data.commits
+              commits = comparison.data.commits || [];
+
             } else {
+              // Если это первый релиз
               commits = await github.paginate(
                 github.rest.repos.listCommits,
                 {
@@ -171,17 +178,21 @@ jobs:
               );
             }
 
+            // Формируем список изменений
             const lines = commits.map(commit => {
-              const message = commit.commit.message.split("\n")[0];
+              const message =
+                commit.commit?.message?.split("\n")[0] ||
+                "Commit without message";
 
               const author =
                 commit.author?.login ||
-                commit.commit.author?.name ||
+                commit.commit?.author?.name ||
                 "Unknown";
 
-              return `- ${message} — @${author} ([commit](${commit.html_url}))`;
+              return `- ${message} — ${author} ([commit](${commit.html_url}))`;
             });
 
+            // Формируем описание релиза
             const body = [
               `# PC Monitor ${currentTag}`,
               "",
@@ -203,7 +214,7 @@ jobs:
             core.info(`Previous tag: ${previousTag || "none"}`);
             core.info(`Included commits: ${commits.length}`);
 
-      # Публикация релиза
+      # 9. Публикация GitHub Release
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
