@@ -1,4 +1,4 @@
-# PC Monitor
+# PC Monitoring
 
 Локальная панель мониторинга Windows 10/11 на Python и Flask.
 
