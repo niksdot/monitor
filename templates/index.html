@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PC Monitor</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">LOCAL SYSTEM DASHBOARD</p>
+        <h1>PC Monitor</h1>
+        <p class="subtitle">Мониторинг компьютера в реальном времени</p>
+      </div>
+      <div class="status"><span class="pulse"></span> Локально · обновление 1 сек.</div>
+    </header>
+
+    <section class="grid">
+      <article class="card">
+        <div class="card-head"><span>Процессор</span><span class="symbol">CPU</span></div>
+        <div class="metric"><span id="cpu-value">—</span><small>%</small></div>
+        <div class="bar"><span id="cpu-bar"></span></div>
+        <p class="detail" id="cpu-detail">Ожидание данных…</p>
+      </article>
+
+      <article class="card">
+        <div class="card-head"><span>Оперативная память</span><span class="symbol">RAM</span></div>
+        <div class="metric"><span id="ram-value">—</span><small>%</small></div>
+        <div class="bar"><span id="ram-bar"></span></div>
+        <p class="detail" id="ram-detail">Ожидание данных…</p>
+      </article>
+
+      <article class="card">
+        <div class="card-head"><span>Видеокарта NVIDIA</span><span class="symbol">GPU</span></div>
+        <div class="metric"><span id="gpu-value">—</span><small id="gpu-unit"> </small></div>
+        <div class="bar"><span id="gpu-bar"></span></div>
+        <p class="detail" id="gpu-detail">Проверка NVIDIA telemetry…</p>
+      </article>
+
+      <article class="card">
+        <div class="card-head"><span>Системный диск</span><span class="symbol">SSD / HDD</span></div>
+        <div class="metric"><span id="disk-value">—</span><small>%</small></div>
+        <div class="bar"><span id="disk-bar"></span></div>
+        <p class="detail" id="disk-detail">Ожидание данных…</p>
+      </article>
+
+      <article class="card network-card">
+        <div class="card-head"><span>Сеть</span><span class="symbol">NETWORK</span></div>
+        <div class="network-values">
+          <div><small>↓ Загрузка</small><strong id="download-value">—</strong></div>
+          <div><small>↑ Отдача</small><strong id="upload-value">—</strong></div>
+        </div>
+        <p class="detail">Скорость передачи данных через все сетевые интерфейсы</p>
+      </article>
+
+      <article class="card info-card">
+        <div class="card-head"><span>Состояние мониторинга</span><span class="symbol">STATUS</span></div>
+        <p class="info-line"><span>Последнее обновление</span><strong id="updated">—</strong></p>
+        <p class="info-line"><span>Период опроса</span><strong>1 секунда</strong></p>
+        <p class="info-line"><span>Адрес сервера</span><strong>127.0.0.1</strong></p>
+      </article>
+    </section>
+    <footer>PC Monitor · данные обрабатываются на этом компьютере</footer>
+  </main>
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</
+  html>
