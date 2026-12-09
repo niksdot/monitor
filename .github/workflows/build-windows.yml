@@ -1,30 +1,93 @@
-name: Build Windows executable
+name: Build and release Windows executable
 
 on:
   push:
-    branches: [main, master]
-    tags: ["v*"]
+    branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
+concurrency:
+  group: pc-monitor-release
+  cancel-in-progress: false
+
 jobs:
-  build:
+  build-and-release:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+
       - name: Build executable
         run: >
           pyinstaller --clean --onefile --name PCMonitor
           --add-data "templates;templates"
           --add-data "static;static"
           launcher.py
-      - uses: actions/upload-artifact@v4
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
         with:
           name: PCMonitor-Windows
           path: dist/PCMonitor.exe
+          if-no-files-found: error
+
+      - name: Calculate next version
+        id: version
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const tags = await github.paginate(
+              github.rest.repos.listTags,
+              { owner, repo, per_page: 100 }
+            );
+
+            const versions = tags
+              .map(tag => {
+                const match = /^(\d+)\.(\d+)$/.exec(tag.name);
+                return match
+                  ? {
+                      major: Number(match[1]),
+                      minor: Number(match[2])
+                    }
+                  : null;
+              })
+              .filter(Boolean)
+              .sort((a, b) =>
+                a.major - b.major || a.minor - b.minor
+              );
+
+            let major = 1;
+            let minor = 0;
+
+            if (versions.length) {
+              const latest = versions[versions.length - 1];
+              major = latest.major;
+              minor = latest.minor + 1;
+            }
+
+            const tag = `${major}.${minor}`;
+            core.setOutput("tag", tag);
+            core.info(`Next release: ${tag}`);
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: PC Monitor ${{ steps.version.outputs.tag }}
+          generate_release_notes: true
+          files: dis
+          t/PCMonitor.exe
