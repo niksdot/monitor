@@ -89,5 +89,4 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: PC Monitor ${{ steps.version.outputs.tag }}
           generate_release_notes: true
-          files: dis
-          t/PCMonitor.exe
+          files: dist/PCMonitor.exe
