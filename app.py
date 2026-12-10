@@ -1,20 +1,24 @@
 import os
+import sys
 import threading
 import time
 
 import psutil
-from flask import Flask, jsonify, render_template
+from flask import Flask, abort, jsonify, render_template, request
 
 try:
     import pynvml
 except ImportError:
     pynvml = None
 
+# The server listens on loopback only; any other Host header is rejected
+# (protects against DNS rebinding from web pages opened in the browser).
+ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
+SAMPLE_INTERVAL_SECONDS = 1.0
+
 
 def _resource_path(relative_path):
     """Resolve bundled resources both in source mode and PyInstaller mode."""
-    import sys
-
     base_path = getattr(
         sys,
         "_MEIPASS",
@@ -29,12 +33,24 @@ app = Flask(
     static_folder=_resource_path("static"),
 )
 
-_network_lock = threading.Lock()
-_previous_net = psutil.net_io_counters()
-_previous_time = time.monotonic()
-
 _gpu_initialized = False
 _gpu_available = False
+
+_snapshot_lock = threading.Lock()
+_snapshot = None
+_sampler_started = False
+
+
+def _reset_gpu():
+    """Drop NVML state so the next sample initializes it again."""
+    global _gpu_initialized, _gpu_available
+
+    _gpu_initialized = False
+    _gpu_available = False
+    try:
+        pynvml.nvmlShutdown()
+    except Exception:
+        pass
 
 
 def _gpu_stats():
@@ -49,8 +65,13 @@ def _gpu_stats():
     try:
         if not _gpu_initialized:
             pynvml.nvmlInit()
+            try:
+                gpu_count = pynvml.nvmlDeviceGetCount()
+            except Exception:
+                _reset_gpu()
+                raise
+            _gpu_available = gpu_count > 0
             _gpu_initialized = True
-            _gpu_available = pynvml.nvmlDeviceGetCount() > 0
 
         if not _gpu_available:
             return {
@@ -62,9 +83,13 @@ def _gpu_stats():
         utilization = pynvml.nvmlDeviceGetUtilizationRates(handle)
         memory = pynvml.nvmlDeviceGetMemoryInfo(handle)
 
+        name = pynvml.nvmlDeviceGetName(handle)
+        if isinstance(name, bytes):
+            name = name.decode("utf-8", "replace")
+
         result = {
             "available": True,
-            "name": pynvml.nvmlDeviceGetName(handle),
+            "name": name,
             "utilization": utilization.gpu,
             "memory_used": memory.used,
             "memory_total": memory.total,
@@ -91,16 +116,30 @@ def _gpu_stats():
         return result
 
     except Exception as exc:
+        # E.g. after a driver reset: re-initialize NVML on the next sample.
+        _reset_gpu()
         return {
             "available": False,
             "reason": f"NVIDIA telemetry unavailable: {exc}",
         }
 
 
-def collect_stats():
-    global _previous_net, _previous_time
+def _read_network(previous_counters, previous_time):
+    """Return (counters, time, download B/s, upload B/s) since the last call."""
+    counters = psutil.net_io_counters()
+    now = time.monotonic()
 
-    cpu_percent = psutil.cpu_percent(interval=None)
+    if counters is None or previous_counters is None:
+        return counters, now, 0.0, 0.0
+
+    elapsed = max(now - previous_time, 0.001)
+    download_rate = max(0, counters.bytes_recv - previous_counters.bytes_recv) / elapsed
+    upload_rate = max(0, counters.bytes_sent - previous_counters.bytes_sent) / elapsed
+    return counters, now, download_rate, upload_rate
+
+
+def _collect_stats(download_rate, upload_rate, cpu_interval=None):
+    cpu_percent = psutil.cpu_percent(interval=cpu_interval)
     frequency = psutil.cpu_freq()
     memory = psutil.virtual_memory()
 
@@ -113,39 +152,12 @@ def collect_stats():
         disk = psutil.disk_usage(os.path.abspath(os.sep))
         disk_name = os.path.abspath(os.sep)
 
-    # Считываем и обновляем сетевые счётчики под одной блокировкой.
-    with _network_lock:
-        current_net = psutil.net_io_counters()
-        current_time = time.monotonic()
-
-        if current_net is None:
-            download_rate = 0
-            upload_rate = 0
-        else:
-            elapsed = max(current_time - _previous_time, 0.001)
-
-            if _previous_net is None:
-                download_rate = 0
-                upload_rate = 0
-            else:
-                download_rate = max(
-                    0,
-                    current_net.bytes_recv - _previous_net.bytes_recv,
-                ) / elapsed
-
-                upload_rate = max(
-                    0,
-                    current_net.bytes_sent - _previous_net.bytes_sent,
-                ) / elapsed
-
-            _previous_net = current_net
-            _previous_time = current_time
-
     return {
         "timestamp": time.time(),
-
         "cpu": {
             "percent": cpu_percent,
+            # On Windows psutil reports the nominal (fixed) frequency,
+            # not the real-time one.
             "frequency_mhz": (
                 round(frequency.current, 0)
                 if frequency and frequency.current is not None
@@ -154,14 +166,12 @@ def collect_stats():
             "logical_cores": psutil.cpu_count(logical=True),
             "physical_cores": psutil.cpu_count(logical=False),
         },
-
         "memory": {
             "percent": memory.percent,
             "used": memory.used,
             "total": memory.total,
             "available": memory.available,
         },
-
         "disk": {
             "name": disk_name,
             "percent": disk.percent,
@@ -169,14 +179,76 @@ def collect_stats():
             "total": disk.total,
             "free": disk.free,
         },
-
         "network": {
             "download_bytes_sec": download_rate,
             "upload_bytes_sec": upload_rate,
         },
-
         "gpu": _gpu_stats(),
     }
+
+
+def _sampler_loop(previous_counters, previous_time):
+    """Sample once per interval, independent of how many clients poll."""
+    global _snapshot
+
+    last_error = None
+    while True:
+        time.sleep(SAMPLE_INTERVAL_SECONDS)
+        try:
+            previous_counters, previous_time, download, upload = _read_network(
+                previous_counters,
+                previous_time,
+            )
+            snapshot = _collect_stats(download, upload)
+        except Exception as exc:
+            # Keep the last good snapshot; its timestamp stops advancing.
+            message = f"{type(exc).__name__}: {exc}"
+            if message != last_error:
+                print(f"PC Monitor: sampling error: {message}", file=sys.stderr)
+                last_error = message
+            continue
+
+        last_error = None
+        with _snapshot_lock:
+            _snapshot = snapshot
+
+
+def start_sampler():
+    """Take the first sample and start the background sampling thread."""
+    global _snapshot, _sampler_started
+
+    if _sampler_started:
+        return
+
+    with _snapshot_lock:
+        if _sampler_started:
+            return
+
+        counters = psutil.net_io_counters()
+        started_at = time.monotonic()
+        # A short blocking CPU read: the first non-blocking call is meaningless.
+        _snapshot = _collect_stats(0.0, 0.0, cpu_interval=0.2)
+
+        threading.Thread(
+            target=_sampler_loop,
+            args=(counters, started_at),
+            name="pc-monitor-sampler",
+            daemon=True,
+        ).start()
+        _sampler_started = True
+
+
+def get_stats():
+    start_sampler()
+    with _snapshot_lock:
+        return _snapshot
+
+
+@app.before_request
+def reject_foreign_hosts():
+    host = (request.host or "").partition(":")[0].lower()
+    if host not in ALLOWED_HOSTS:
+        abort(403)
 
 
 @app.get("/")
@@ -186,11 +258,15 @@ def index():
 
 @app.get("/api/stats")
 def api_stats():
-    return jsonify(collect_stats())
+    return jsonify(get_stats())
 
 
 @app.after_request
-def no_cache(response):
+def set_security_headers(response):
     response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; frame-ancestors 'none'"
+    )
     return response
-    
