@@ -2,7 +2,6 @@ import os
 import sys
 import threading
 import time
-
 import psutil
 from flask import Flask, abort, jsonify, render_template, request
 
