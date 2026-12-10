@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - main
+    # Documentation/metadata-only pushes must not publish a new release.
+    paths-ignore:
+      - "*.md"
+      - "**/*.md"
+      - "LICENSE"
+      - ".gitignore"
+      - ".github/ISSUE_TEMPLATE/**"
   workflow_dispatch:
 
 permissions:
@@ -58,8 +65,10 @@ jobs:
           path: dist/PCMonitor.exe
           if-no-files-found: error
 
+      # 7-9. Публикация релиза только из ветки main
       # 7. Определение следующей версии
       - name: Calculate next version
+        if: github.ref == 'refs/heads/main'
         id: version
         uses: actions/github-script@v7
         with:
@@ -114,6 +123,7 @@ jobs:
 
       # 8. Генерация списка коммитов
       - name: Generate release notes
+        if: github.ref == 'refs/heads/main'
         id: release_notes
         uses: actions/github-script@v7
         with:
@@ -213,6 +223,7 @@ jobs:
 
       # 9. Публикация GitHub Release
       - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
@@ -221,4 +232,3 @@ jobs:
           body: ${{ steps.release_notes.outputs.body }}
           files: dist/PCMonitor.exe
           fail_on_unmatched_files: true
-          
