@@ -241,7 +241,7 @@ jobs:
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: PC Monitor ${{ steps.version.outputs.tag }}
+          name: PCMonitor ${{ steps.version.outputs.tag }}
           body: ${{ steps.release_notes.outputs.body }}
           files: dist/${{ env.EXE_NAME }}
           fail_on_unmatched_files: true
