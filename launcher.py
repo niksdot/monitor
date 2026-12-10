@@ -1,12 +1,19 @@
+import sys
 import threading
-import time
 import webbrowser
 
 from werkzeug.serving import make_server
-from app import app
+
+from app import app, start_sampler
 
 
 def main():
+    # Take the first sample before serving so the first page load has data.
+    try:
+        start_sampler()
+    except Exception as exc:
+        print(f"PC Monitor: metrics sampler failed to start: {exc}", file=sys.stderr)
+
     # Bind only to loopback. Port 0 asks Windows for an available local port.
     server = make_server("127.0.0.1", 0, app, threaded=True)
     url = f"http://127.0.0.1:{server.server_port}"
@@ -19,11 +26,13 @@ def main():
     browser_timer.start()
 
     try:
+        # Werkzeug's serve_forever() swallows KeyboardInterrupt and returns
+        # normally, so the stop message must not depend on catching it.
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\nStopping PC Monitor...")
+        pass
     finally:
-        server.shutdown()
+        print("\nStopping PC Monitor...")
         server.server_close()
 
 
