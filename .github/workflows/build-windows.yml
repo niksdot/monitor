@@ -218,7 +218,7 @@ jobs:
             // Формируем описание релиза
             const body = [
               previousTag
-                ? `## Changes since ${previousTag}`
+                ? `## Changes since previous version`
                 : "## Initial release",
               "",
               ...(lines.length > 0
