@@ -29,44 +29,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Установка Python
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      # 3. Установка зависимостей
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-
-      # 4. Сборка EXE
-      - name: Build executable
-        run: >
-          pyinstaller --clean --onefile --name PCMonitor
-          --add-data "templates;templates"
-          --add-data "static;static"
-          launcher.py
-
-      # 5. Проверка EXE
-      - name: Verify executable
-        shell: pwsh
-        run: |
-          if (!(Test-Path "dist/PCMonitor.exe")) {
-            throw "PCMonitor.exe was not created!"
-          }
-
-      # 6. Загрузка артефакта
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: PCMonitor-Windows
-          path: dist/PCMonitor.exe
-          if-no-files-found: error
-
-      # 7-9. Публикация релиза только из ветки main
-      # 7. Определение следующей версии
+      # 2. Определение следующей версии (только main; нужна для имени EXE)
       - name: Calculate next version
         if: github.ref == 'refs/heads/main'
         id: version
@@ -82,7 +45,7 @@ jobs:
 
             const versions = tags
               .map(t => {
-                const match = /^(\d+)\.(\d+)$/.exec(t.name);
+                const match = /^v?(\d+)\.(\d+)$/.exec(t.name);
 
                 return match
                   ? {
@@ -107,7 +70,7 @@ jobs:
               minor = latest.minor + 1;
             }
 
-            const tag = `${major}.${minor}`;
+            const tag = `v${major}.${minor}`;
 
             core.setOutput("tag", tag);
 
@@ -121,7 +84,57 @@ jobs:
 
             core.info(`Next version: ${tag}`);
 
-      # 8. Генерация списка коммитов
+      # 3. Установка Python
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # 4. Установка зависимостей
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # 5. Сборка EXE
+      - name: Build executable
+        run: >
+          pyinstaller --clean --onefile --name PCMonitor
+          --add-data "templates;templates"
+          --add-data "static;static"
+          launcher.py
+
+      # 6. Проверка EXE
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          if (!(Test-Path "dist/PCMonitor.exe")) {
+            throw "PCMonitor.exe was not created!"
+          }
+
+      # 7. Имя EXE: PCMonitor-<версия>.exe из main, иначе PCMonitor-dev.exe
+      - name: Name executable
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if ($env:RELEASE_TAG) {
+            $name = "PCMonitor-$($env:RELEASE_TAG).exe"
+          } else {
+            $name = "PCMonitor-dev.exe"
+          }
+          Rename-Item -Path "dist/PCMonitor.exe" -NewName $name
+          "EXE_NAME=$name" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      # 8. Загрузка артефакта
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PCMonitor-Windows
+          path: dist/${{ env.EXE_NAME }}
+          if-no-files-found: error
+
+      # 9. Генерация списка коммитов (только main)
       - name: Generate release notes
         if: github.ref == 'refs/heads/main'
         id: release_notes
@@ -140,7 +153,7 @@ jobs:
             // Сортируем версии
             const versions = tags
               .map(t => {
-                const match = /^(\d+)\.(\d+)$/.exec(t.name);
+                const match = /^v?(\d+)\.(\d+)$/.exec(t.name);
 
                 return match
                   ? {
@@ -205,7 +218,7 @@ jobs:
             // Формируем описание релиза
             const body = [
               previousTag
-                ? `## Changes since last version`
+                ? `## Changes since ${previousTag}`
                 : "## Initial release",
               "",
               ...(lines.length > 0
@@ -221,7 +234,7 @@ jobs:
             core.info(`Previous tag: ${previousTag || "none"}`);
             core.info(`Included commits: ${commits.length}`);
 
-      # 9. Публикация GitHub Release
+      # 10. Публикация GitHub Release (только main)
       - name: Publish GitHub Release
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
@@ -230,5 +243,5 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: PC Monitor ${{ steps.version.outputs.tag }}
           body: ${{ steps.release_notes.outputs.body }}
-          files: dist/PCMonitor.exe
+          files: dist/${{ env.EXE_NAME }}
           fail_on_unmatched_files: true
