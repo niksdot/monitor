@@ -194,7 +194,6 @@ jobs:
 
             // Формируем описание релиза
             const body = [
-              `# PC Monitor ${currentTag}`,
               "",
               previousTag
                 ? `## Changes since ${previousTag}`
