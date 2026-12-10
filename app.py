@@ -11,8 +11,7 @@ try:
 except ImportError:
     pynvml = None
 
-# The server listens on loopback only; any other Host header is rejected
-# (protects against DNS rebinding from web pages opened in the browser).
+
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
 SAMPLE_INTERVAL_SECONDS = 1.0
 
@@ -116,7 +115,6 @@ def _gpu_stats():
         return result
 
     except Exception as exc:
-        # E.g. after a driver reset: re-initialize NVML on the next sample.
         _reset_gpu()
         return {
             "available": False,
@@ -156,8 +154,6 @@ def _collect_stats(download_rate, upload_rate, cpu_interval=None):
         "timestamp": time.time(),
         "cpu": {
             "percent": cpu_percent,
-            # On Windows psutil reports the nominal (fixed) frequency,
-            # not the real-time one.
             "frequency_mhz": (
                 round(frequency.current, 0)
                 if frequency and frequency.current is not None
@@ -201,7 +197,6 @@ def _sampler_loop(previous_counters, previous_time):
             )
             snapshot = _collect_stats(download, upload)
         except Exception as exc:
-            # Keep the last good snapshot; its timestamp stops advancing.
             message = f"{type(exc).__name__}: {exc}"
             if message != last_error:
                 print(f"PC Monitor: sampling error: {message}", file=sys.stderr)
@@ -226,7 +221,6 @@ def start_sampler():
 
         counters = psutil.net_io_counters()
         started_at = time.monotonic()
-        # A short blocking CPU read: the first non-blocking call is meaningless.
         _snapshot = _collect_stats(0.0, 0.0, cpu_interval=0.2)
 
         threading.Thread(
