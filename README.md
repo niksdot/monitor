@@ -2,7 +2,7 @@
 
 A local Windows 10/11 monitoring dashboard built with Python and Flask.
 
-## Features of the First Version
+## Features
 
 - CPU load and current frequency (if available).
 - RAM usage.
