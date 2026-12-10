@@ -19,14 +19,19 @@ function setMetric(prefix, value, detail) {
   $(`${prefix}-detail`).textContent = detail;
 }
 
+const REFRESH_MS = 1000;
+const REQUEST_TIMEOUT_MS = 3000;
+
 async function refreshStats() {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const response = await fetch("/api/stats", { cache: "no-store" });
+    const response = await fetch("/api/stats", { cache: "no-store", signal: controller.signal });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
 
     setMetric("cpu", data.cpu.percent,
-      `${data.cpu.physical_cores ?? "—"} физических / ${data.cpu.logical_cores ?? "—"} логических ядер · ${data.cpu.frequency_mhz ? data.cpu.frequency_mhz.toLocaleString("ru-RU") + " МГц" : "частота недоступна"}`);
+      `${data.cpu.physical_cores ?? "—"} физических / ${data.cpu.logical_cores ?? "—"} логических ядер · ${data.cpu.frequency_mhz ? "номинал " + data.cpu.frequency_mhz.toLocaleString("ru-RU") + " МГц" : "частота недоступна"}`);
 
     setMetric("ram", data.memory.percent,
       `${formatBytes(data.memory.used)} занято из ${formatBytes(data.memory.total)} · свободно ${formatBytes(data.memory.available)}`);
@@ -51,8 +56,11 @@ async function refreshStats() {
   } catch (error) {
     $("updated").textContent = "Ошибка соединения";
     console.error("PC Monitor:", error);
+  } finally {
+    clearTimeout(timeoutId);
+    // Schedule the next poll only after this one finished: no request pile-up.
+    setTimeout(refreshStats, REFRESH_MS);
   }
 }
 
 refreshStats();
-setInterval(refreshStats, 1000);
