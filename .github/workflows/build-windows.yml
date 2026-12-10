@@ -194,7 +194,6 @@ jobs:
 
             // Формируем описание релиза
             const body = [
-              "",
               previousTag
                 ? `## Changes since ${previousTag}`
                 : "## Initial release",
@@ -203,7 +202,6 @@ jobs:
                 ? lines
                 : ["No commits found."]),
               "",
-              "---",
               `**Version:** ${currentTag}`,
               `**Total commits:** ${commits.length}`
             ].join("\n");
