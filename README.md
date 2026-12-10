@@ -1,20 +1,20 @@
 # PC Monitor
 
-Локальная панель мониторинга Windows 10/11 на Python и Flask.
+A local Windows 10/11 monitoring dashboard built with Python and Flask.
 
-## Возможности первой версии
+## Features of the First Version
 
-- Загрузка CPU и текущая частота (если доступна).
-- Использование RAM.
-- Занятое место на системном диске.
-- Скорость приёма и передачи данных по сети.
-- NVIDIA GPU: загрузка, температура, VRAM и энергопотребление, если доступны через NVML.
+- CPU load and current frequency (if available).
+- RAM usage.
+- Used space on the system drive.
+- Network receive and send speed.
+- NVIDIA GPU: load, temperature, VRAM, and power draw, if available through NVML. Only the first GPU (index 0) is reported.
 
-Обновление данных — раз в секунду. Сервер привязывается только к `127.0.0.1` и выбирает свободный локальный порт.
+Data refreshes once per second. The server binds only to `127.0.0.1` and selects a free local port.
 
-## Запуск из исходников
+## Running from Source
 
-Требуется Python 3.11 или новее.
+Requires Python 3.11 or newer.
 
 ```powershell
 py -m venv .venv
@@ -23,24 +23,49 @@ python -m pip install -r requirements.txt
 python launcher.py
 ```
 
-Откройте браузер по адресу, который напечатает приложение. Для остановки нажмите `Ctrl+C` в окне запуска.
+The app opens in your default browser automatically. The address is also printed in the launcher window; if the browser does not open, use that address manually. To stop the app, press `Ctrl+C` in the launcher window.
 
-## Сборка Windows EXE
+## Building the Windows EXE
 
 ```powershell
 py -m pip install -r requirements.txt
 pyinstaller --clean --onefile --name PCMonitor --add-data "templates;templates" --add-data "static;static" launcher.py
 ```
 
-Готовый файл появится в `dist\PCMonitor.exe`.
+The executable will be created at `dist\PCMonitor.exe`.
 
 ## GitHub Actions
 
-Workflow `.github/workflows/build-windows.yml` собирает Windows EXE при push в репозиторий и позволяет скачать его как build artifact.
+The workflow `.github/workflows/build-windows.yml` runs on every push to `main` and can also be started manually. It builds the Windows EXE, uploads it as a build artifact, and publishes a GitHub Release with an automatically incremented version tag (`1.0`, `1.1`, …) and a list of commits since the previous release.
 
-## Примечания
+## Project Structure
 
-- Для NVIDIA-телеметрии нужен совместимый драйвер NVIDIA. Если NVML недоступна, остальные показатели продолжают работать.
-- Температура CPU не включена: универсального надёжного интерфейса чтения датчиков CPU для всех Windows-систем нет.
-- Приложение не предназначено для публикации в интернет или доступа из локальной сети.
-- На первом запуске Windows SmartScreen может показать предупреждение для неподписанного самособранного EXE.
+```
+monitor/
+├── .github/
+│   ├── ISSUE_TEMPLATE/          # issue templates
+│   └── workflows/
+│       └── build-windows.yml    # Windows EXE build and release
+├── static/
+│   ├── css/style.css            # dashboard styles
+│   └── js/dashboard.js          # polls /api/stats every second and updates the UI
+├── templates/
+│   └── index.html               # dashboard page
+├── app.py                       # Flask app, metric collection, /api/stats endpoint
+├── launcher.py                  # starts the server on 127.0.0.1 and opens the browser
+├── requirements.txt             # Python dependencies
+├── .gitignore
+├── LICENSE
+└── README.md
+```
+
+## License
+
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+
+## Notes
+
+- NVIDIA telemetry requires a compatible NVIDIA driver. If NVML is unavailable, the other metrics continue to work.
+- CPU temperature is not included: there is no reliable, universal interface for reading CPU sensors on all Windows systems.
+- The app is not intended to be published to the internet or accessed from the local network.
+- On first launch, Windows SmartScreen may show a warning for an unsigned, self-built EXE.
