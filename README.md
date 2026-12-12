@@ -34,10 +34,6 @@ pyinstaller --clean --onefile --name PCMonitor --add-data "templates;templates" 
 
 The executable will be created at `dist\PCMonitor.exe`.
 
-## GitHub Actions
-
-The workflow `.github/workflows/build-windows.yml` runs on every push to `main` and can also be started manually. It builds the Windows EXE, uploads it as a build artifact, and publishes a GitHub Release with an automatically incremented version tag (`1.0`, `1.1`, …) and a list of commits since the previous release.
-
 ## Project Structure
 
 ```
@@ -62,10 +58,3 @@ monitor/
 ## License
 
 This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
-
-## Notes
-
-- NVIDIA telemetry requires a compatible NVIDIA driver. If NVML is unavailable, the other metrics continue to work.
-- CPU temperature is not included: there is no reliable, universal interface for reading CPU sensors on all Windows systems.
-- The app is not intended to be published to the internet or accessed from the local network.
-- On first launch, Windows SmartScreen may show a warning for an unsigned, self-built EXE.
