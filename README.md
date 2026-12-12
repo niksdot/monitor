@@ -32,7 +32,7 @@ The executable will be created at `dist\PCMonitor.exe`.
 
 Project Structure
 -----------------
-
+`
 monitor/
 ├── .github/
 │   ├── ISSUE_TEMPLATE/
@@ -49,7 +49,7 @@ monitor/
 ├── .gitignore
 ├── LICENSE
 └── README.md
-
+`
 License
 -------
 
