@@ -44,5 +44,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.ver }}
-        run: gh release create "$TAG" dist/PCMonitor.exe --title "PCMonitor $TAG" --notes-file release-
-        notes.md
+        run: gh release create "$TAG" dist/PCMonitor.exe --title "PCMonitor $TAG" --notes-file release-notes.md
