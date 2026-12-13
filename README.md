@@ -39,17 +39,17 @@ The executable will be created at `dist\PCMonitor.exe`.
 ```
 monitor/
 ├── .github/
-│   ├── ISSUE_TEMPLATE/          # issue templates
+│   ├── ISSUE_TEMPLATE/
 │   └── workflows/
-│       └── build-windows.yml    # Windows EXE build and release
+│       └── windows.yml
 ├── static/
-│   ├── css/style.css            # dashboard styles
-│   └── js/dashboard.js          # polls /api/stats every second and updates the UI
+│   ├── css/style.css
+│   └── js/dashboard.js
 ├── templates/
-│   └── index.html               # dashboard page
-├── app.py                       # Flask app, metric collection, /api/stats endpoint
-├── launcher.py                  # starts the server on 127.0.0.1 and opens the browser
-├── requirements.txt             # Python dependencies
+│   └── index.html
+├── app.py
+├── launcher.py
+├── requirements.txt
 ├── .gitignore
 ├── LICENSE
 └── README.md
