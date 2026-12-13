@@ -7,8 +7,6 @@
   <p>A local Windows 10/11 monitoring dashboard built with Python and Flask.</p>
 </div>
 
----
-
 <h2 align="center">Features</h2>
 
 - **CPU** — processor load and current frequency (if available).
