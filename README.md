@@ -1,4 +1,5 @@
 # PC Monitor
+[![Release](https://github.com/niksdot/monitor/actions/workflows/windows.yml/badge.svg?branch=main&event=release)](https://github.com/niksdot/monitor/actions/workflows/windows.yml)
 
 A local Windows 10/11 monitoring dashboard built with Python and Flask.
 
