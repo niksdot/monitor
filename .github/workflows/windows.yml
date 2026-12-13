@@ -1,8 +1,12 @@
 name: Release
 
 on:
-  push:
-    tags: ['*']
+  workflow_dispatch:
+    inputs:
+      ver:
+        description: Version
+        required: true
+        type: string
 
 permissions:
   contents: write
