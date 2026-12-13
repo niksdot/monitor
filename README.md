@@ -2,6 +2,7 @@
   <img src="assets/icon.ico" width="128" alt="PC Monitor">
 
   <h1>PC Monitor</h1>
+  
   [![Release](https://github.com/niksdot/monitor/actions/workflows/windows.yml/badge.svg?branch=main&event=release)](https://github.com/niksdot/monitor/actions/workflows/windows.yml)
 
   <p>A local Windows 10/11 monitoring dashboard built with Python and Flask.</p>
