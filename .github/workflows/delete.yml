@@ -1,0 +1,18 @@
+name: Delete tags
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete remote tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for tag in v1.0 v1.1 v1.2 v1.3 v1.4 v1.5 v1.6 v1.13 v1.14 v1.15 v1.16 v1.17; do
+            gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/$tag"
+          do
+          ne
